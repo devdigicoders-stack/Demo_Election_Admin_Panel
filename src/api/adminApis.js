@@ -42,11 +42,13 @@ export const getTenantSlug = () => {
       }
     } catch {}
 
-    // 4️⃣ Subdomain (production e.g. chaurasiya.admin.domain.com)
+    // 4️⃣ Subdomain (production e.g. chaurasiya.madiyayu.com)
     const host = window.location.hostname || ''
-    if (host && !host.includes('localhost') && !host.includes('127.0.0.1')) {
+    const ignoredDomains = ['localhost', '127.0.0.1', 'vercel.app', 'netlify.app', 'render.com', 'pages.dev', 'github.io', 'firebaseapp.com']
+    const isIgnored = ignoredDomains.some(d => host.includes(d))
+    if (host && !isIgnored) {
       const parts = host.split('.')
-      if (parts.length > 2) {
+      if (parts.length > 2 && !['www', 'api', 'app', 'admin'].includes(parts[0])) {
         return parts[0].toLowerCase()
       }
     }
