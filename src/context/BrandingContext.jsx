@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react'
-import { ConfigAPI, BASE_URL } from '../api/adminApis'
+import { ConfigAPI, BASE_URL, getTenantSlug } from '../api/adminApis'
 
 const BrandingContext = createContext(null)
 
@@ -111,11 +111,15 @@ export function BrandingProvider({ children }) {
     try {
       const cached = localStorage.getItem('app_branding')
       const cachedTenant = localStorage.getItem('app_tenant')
+      const currentSlug = getTenantSlug()
       if (cached) {
         const parsed = normalizeBranding(JSON.parse(cached))
         const parsedTenant = cachedTenant ? JSON.parse(cachedTenant) : null
-        applyTheme(parsed, parsedTenant)
-        return parsed
+        // If cached tenant slug matches current slug, use it
+        if (!parsedTenant || parsedTenant.slug === currentSlug) {
+          applyTheme(parsed, parsedTenant)
+          return parsed
+        }
       }
     } catch {}
     applyTheme(DEFAULT_BRANDING, null)
@@ -125,7 +129,11 @@ export function BrandingProvider({ children }) {
   const [tenant,   setTenant]   = useState(() => {
     try {
       const cached = localStorage.getItem('app_tenant')
-      if (cached) return JSON.parse(cached)
+      const currentSlug = getTenantSlug()
+      if (cached) {
+        const parsedTenant = JSON.parse(cached)
+        if (parsedTenant.slug === currentSlug) return parsedTenant
+      }
     } catch {}
     return null
   })
@@ -133,18 +141,14 @@ export function BrandingProvider({ children }) {
   const [loading,  setLoading]  = useState(true)
 
   useEffect(() => {
-    // Check if ?tenant=slug is in the URL
+    // Check if ?tenant=slug is in the URL or if tenant_slug in storage doesn't match active slug
     if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search)
-      const urlTenant = params.get('tenant')
-      if (urlTenant && urlTenant.trim()) {
-        const clean = urlTenant.trim().toLowerCase()
-        const prev = localStorage.getItem('tenant_slug')
-        if (prev !== clean) {
-          localStorage.setItem('tenant_slug', clean)
-          localStorage.removeItem('app_branding')
-          localStorage.removeItem('app_tenant')
-        }
+      const currentSlug = getTenantSlug()
+      const prev = localStorage.getItem('tenant_slug')
+      if (prev !== currentSlug) {
+        localStorage.setItem('tenant_slug', currentSlug)
+        localStorage.removeItem('app_branding')
+        localStorage.removeItem('app_tenant')
       }
     }
     loadConfig()

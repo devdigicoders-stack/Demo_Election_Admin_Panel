@@ -11,13 +11,15 @@ const getToken = () => localStorage.getItem('admin_token')
 
 // ✅ Dynamic Tenant Resolution:
 // 1. URL Query Param (?tenant=slug)
-// 2. LocalStorage (tenant_slug)
-// 3. Saved Logged-in Admin User
-// 4. Subdomain
-// 5. Fallback to .env (VITE_TENANT_SLUG)
+// 2. VITE_TENANT_SLUG (.env defined default - top priority for fixed tenant deployment)
+// 3. LocalStorage (tenant_slug)
+// 4. Saved Logged-in Admin User
+// 5. Subdomain (ignoring admin/demo/demonew/www domains)
 export const getTenantSlug = () => {
+  const envSlug = (import.meta.env.VITE_TENANT_SLUG || '').trim().toLowerCase()
+
   if (typeof window !== 'undefined') {
-    // 1️⃣ URL param (?tenant=chaurasiya ya ?tenant=cjp)
+    // 1️⃣ URL param (?tenant=digicoders ya ?tenant=demo)
     const urlParams = new URLSearchParams(window.location.search)
     const slugFromQuery = urlParams.get('tenant')
     if (slugFromQuery && slugFromQuery.trim()) {
@@ -26,13 +28,18 @@ export const getTenantSlug = () => {
       return clean
     }
 
-    // 2️⃣ localStorage me saved tenant slug
+    // 2️⃣ If .env explicitly defines tenant slug, prefer it over stale localStorage
+    if (envSlug) {
+      return envSlug
+    }
+
+    // 3️⃣ localStorage me saved tenant slug
     const slugFromStorage = localStorage.getItem('tenant_slug')
     if (slugFromStorage && slugFromStorage.trim()) {
       return slugFromStorage.trim().toLowerCase()
     }
 
-    // 3️⃣ Saved admin user ka tenant
+    // 4️⃣ Saved admin user ka tenant
     try {
       const savedUser = localStorage.getItem('admin_user')
       if (savedUser) {
@@ -42,20 +49,24 @@ export const getTenantSlug = () => {
       }
     } catch {}
 
-    // 4️⃣ Subdomain (production e.g. chaurasiya.madiyayu.com)
+    // 5️⃣ Subdomain (production e.g. chaurasiya.madiyayu.com)
     const host = window.location.hostname || ''
-    const ignoredDomains = ['localhost', '127.0.0.1', 'vercel.app', 'netlify.app', 'render.com', 'pages.dev', 'github.io', 'firebaseapp.com']
+    const ignoredDomains = [
+      'localhost', '127.0.0.1', 'vercel.app', 'netlify.app', 'render.com', 
+      'pages.dev', 'github.io', 'firebaseapp.com', 'vikasdarpan.com'
+    ]
+    const ignoredSubdomains = ['www', 'api', 'app', 'admin', 'demo', 'demonew', 'portal', 'dashboard']
     const isIgnored = ignoredDomains.some(d => host.includes(d))
     if (host && !isIgnored) {
       const parts = host.split('.')
-      if (parts.length > 2 && !['www', 'api', 'app', 'admin'].includes(parts[0])) {
+      if (parts.length > 2 && !ignoredSubdomains.includes(parts[0].toLowerCase())) {
         return parts[0].toLowerCase()
       }
     }
   }
 
-  // 5️⃣ .env se fallback
-  return (import.meta.env.VITE_TENANT_SLUG || '').trim().toLowerCase()
+  // 6️⃣ Fallback to .env or 'digicoders'
+  return envSlug || 'digicoders'
 }
 
 
