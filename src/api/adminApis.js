@@ -9,17 +9,17 @@ export const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3
 // ── TOKEN & TENANT HELPERS ────────────────────────────────
 const getToken = () => localStorage.getItem('admin_token')
 
-// ✅ Dynamic Tenant Resolution:
-// 1. URL Query Param (?tenant=slug)
-// 2. VITE_TENANT_SLUG (.env defined default - top priority for fixed tenant deployment)
+// ✅ Pure Environment / Dynamic Tenant Resolution (No hardcoding):
+// 1. URL Query Param (?tenant=...)
+// 2. VITE_TENANT_SLUG (.env file - e.g. VITE_TENANT_SLUG=digicoders)
 // 3. LocalStorage (tenant_slug)
 // 4. Saved Logged-in Admin User
-// 5. Subdomain (ignoring admin/demo/demonew/www domains)
+// 5. Subdomain (if configured)
 export const getTenantSlug = () => {
   const envSlug = (import.meta.env.VITE_TENANT_SLUG || '').trim().toLowerCase()
 
   if (typeof window !== 'undefined') {
-    // 1️⃣ URL param (?tenant=digicoders ya ?tenant=demo)
+    // 1️⃣ URL param (?tenant=slug) allows testing any tenant dynamically
     const urlParams = new URLSearchParams(window.location.search)
     const slugFromQuery = urlParams.get('tenant')
     if (slugFromQuery && slugFromQuery.trim()) {
@@ -28,7 +28,7 @@ export const getTenantSlug = () => {
       return clean
     }
 
-    // 2️⃣ If .env explicitly defines tenant slug, prefer it over stale localStorage
+    // 2️⃣ Pure .env priority: If set in .env, always use that
     if (envSlug) {
       return envSlug
     }
@@ -49,13 +49,13 @@ export const getTenantSlug = () => {
       }
     } catch {}
 
-    // 5️⃣ Subdomain (production e.g. chaurasiya.madiyayu.com)
+    // 5️⃣ Subdomain (e.g. neta-name.vikasdarpan.com)
     const host = window.location.hostname || ''
     const ignoredDomains = [
       'localhost', '127.0.0.1', 'vercel.app', 'netlify.app', 'render.com', 
-      'pages.dev', 'github.io', 'firebaseapp.com', 'vikasdarpan.com'
+      'pages.dev', 'github.io', 'firebaseapp.com'
     ]
-    const ignoredSubdomains = ['www', 'api', 'app', 'admin', 'demo', 'demonew', 'portal', 'dashboard']
+    const ignoredSubdomains = ['www', 'api', 'app', 'admin', 'portal', 'dashboard']
     const isIgnored = ignoredDomains.some(d => host.includes(d))
     if (host && !isIgnored) {
       const parts = host.split('.')
@@ -65,8 +65,8 @@ export const getTenantSlug = () => {
     }
   }
 
-  // 6️⃣ Fallback to .env or 'digicoders'
-  return envSlug || 'digicoders'
+  // 6️⃣ Fallback strictly to .env
+  return envSlug
 }
 
 
