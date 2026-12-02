@@ -63,7 +63,7 @@ export default function SplashScreen({ onDone }) {
 
       {/* Powered by */}
       <p className="absolute bottom-6 text-white/40 text-xs font-medium">
-        Powered by Madiyayu
+        Powered by DigiCoders Technologies
       </p>
     </div>
   )
