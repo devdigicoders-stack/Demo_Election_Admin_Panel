@@ -213,7 +213,7 @@ export const ComplaintsAPI = {
   // Queries
   getAll: (params = {}) => api('GET', `/complaints?${new URLSearchParams(params)}`),
   getOne: (id) => api('GET', `/complaints/${id}`),
-  getStats: () => api('GET', '/complaints/stats'),
+  getStats: (params = {}) => api('GET', `/complaints/stats${params && Object.keys(params).length ? `?${new URLSearchParams(params)}` : ''}`),
   getAnalytics: () => api('GET', '/complaints/analytics'),
   getMine: () => api('GET', '/complaints/my'),
   create: (data) => api('POST', '/complaints', data),
@@ -268,7 +268,7 @@ export const ComplaintsAPI = {
 export const WorksAPI = {
   getAll: (params = {}) => api('GET', `/works?${new URLSearchParams(params)}`),
   getOne: (id) => api('GET', `/works/${id}`),
-  getStats: () => api('GET', '/works/stats'),
+  getStats: (params = {}) => api('GET', `/works/stats${params && Object.keys(params).length ? `?${new URLSearchParams(params)}` : ''}`),
   create: (data) => api('POST', '/works', data),
   update: (id, data) => api('PATCH', `/works/${id}`, data),
   remove: (id) => api('DELETE', `/works/${id}`),

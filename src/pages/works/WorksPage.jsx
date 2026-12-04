@@ -108,13 +108,15 @@ export default function WorksPage() {
       if (filter !== 'all') params.status = filter
       try {
         const u = JSON.parse(localStorage.getItem('admin_user') || '{}')
-        if (u?.department && !['owner', 'leader', 'super_admin'].includes(u.role)) {
-          params.category = u.department
+        const depts = Array.isArray(u?.departments) && u.departments.length > 0 ? u.departments : (u?.department ? [u.department] : [])
+        if (depts.length > 0 && !['owner', 'leader', 'super_admin'].includes(u.role)) {
+          params.category = depts.join(',')
         }
       } catch {}
+      const statsParams = params.category ? { category: params.category } : undefined
       const [res, st, arRes] = await Promise.all([
         WorksAPI.getAll(params),
-        WorksAPI.getStats().catch(() => null),
+        WorksAPI.getStats(statsParams).catch(() => null),
         AreasAPI.getTree().catch(() => null),
       ])
 
@@ -146,9 +148,9 @@ export default function WorksPage() {
       if (Array.isArray(stData)) {
         stData.forEach(item => {
           const key = item._id?.toLowerCase()
-          if (key && statsObj[key] !== undefined) {
-            statsObj[key] = item.count
-          }
+          if (key === 'completed') statsObj.completed += item.count
+          else if (key === 'in_progress' || key === 'inprogress' || key === 'ongoing') statsObj.in_progress += item.count
+          else if (key) statsObj.upcoming += item.count
         })
       } else if (typeof stData === 'object' && stData !== null) {
         statsObj = {

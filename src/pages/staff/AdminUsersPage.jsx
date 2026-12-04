@@ -180,7 +180,7 @@ export default function AdminUsersPage() {
           const ok = await confirmDialog({
             title: 'Category Already Assigned',
             text: `${msg}. Do you want to REASSIGN these categories to ${form.name.trim()} and transfer all their complaints?`,
-            confirmText: 'Yes, Reassign & Transfer',
+            confirmButtonText: 'Yes, Reassign & Transfer',
           })
           if (!ok) {
             setSaving(false)

@@ -97,8 +97,9 @@ export default function ComplaintsPage() {
       if (categoryFilter && categoryFilter !== 'all') params.category = categoryFilter
       try {
         const u = JSON.parse(localStorage.getItem('admin_user') || '{}')
-        if (u?.department && !['owner', 'leader', 'super_admin'].includes(u.role)) {
-          params.category = u.department
+        const depts = Array.isArray(u?.departments) && u.departments.length > 0 ? u.departments : (u?.department ? [u.department] : [])
+        if (depts.length > 0 && !['owner', 'leader', 'super_admin'].includes(u.role)) {
+          params.category = depts.join(',')
         }
       } catch {}
       if (priorityFilter && priorityFilter !== 'all') params.priority = priorityFilter
@@ -106,9 +107,10 @@ export default function ComplaintsPage() {
       if (publicFilter === 'private') params.isPublic = false
       if (search) params.search = search
 
+      const statsParams = params.category ? { category: params.category } : undefined
       const [res, st] = await Promise.all([
         ComplaintsAPI.getAll(params),
-        ComplaintsAPI.getStats(),
+        ComplaintsAPI.getStats(statsParams),
       ])
 
       const data = res?.data ?? res ?? {}
