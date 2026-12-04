@@ -95,6 +95,12 @@ export default function ComplaintsPage() {
       const params = { page, limit }
       if (filter && filter !== 'all') params.status = filter
       if (categoryFilter && categoryFilter !== 'all') params.category = categoryFilter
+      try {
+        const u = JSON.parse(localStorage.getItem('admin_user') || '{}')
+        if (u?.department && !['owner', 'leader', 'super_admin'].includes(u.role)) {
+          params.category = u.department
+        }
+      } catch {}
       if (priorityFilter && priorityFilter !== 'all') params.priority = priorityFilter
       if (publicFilter === 'public') params.isPublic = true
       if (publicFilter === 'private') params.isPublic = false

@@ -152,6 +152,7 @@ const masterMenuSections = [
   {
     label: 'People', items: [
       { path: '/users', icon: <Users className="w-5 h-5" />, label: 'Citizens / Users' },
+      { path: '/voters', icon: <UserCheck className="w-5 h-5" />, label: 'Voter List (EPIC)' },
       { path: '/membership', icon: <CreditCard className="w-5 h-5" />, label: 'Membership', featureKey: 'membership' },
     ]
   },
@@ -189,7 +190,7 @@ const masterMenuSections = [
 ]
 
 const pageTitles = {
-  '/dashboard': 'Dashboard', '/users': 'Citizens', '/complaints': 'Complaints',
+  '/dashboard': 'Dashboard', '/users': 'Citizens', '/voters': 'Voter List (EPIC)', '/complaints': 'Complaints',
   '/works': 'Development Works', '/events': 'Events', '/polls': 'Polls',
   '/membership': 'Membership', '/volunteers': 'Volunteers', '/gallery': 'Gallery',
   '/manifesto': 'Manifesto', '/notifications': 'Notifications', '/areas': 'Area Management',

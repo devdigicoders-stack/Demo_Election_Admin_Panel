@@ -570,3 +570,21 @@ export const UploadAPI = {
 export const ConfigAPI = {
   getConfig: () => api('GET', '/config'),
 }
+
+// =============================================================
+// 25. VOTER LIST & EPIC LOOKUP (Read + Log Work, Upload is SuperAdmin-only)
+// =============================================================
+export const VotersAPI = {
+  list: (params = {}) => {
+    const q = new URLSearchParams()
+    if (params.search) q.set('search', params.search)
+    if (params.constituency) q.set('constituency', params.constituency)
+    if (params.boothNumber) q.set('boothNumber', params.boothNumber)
+    if (params.page) q.set('page', String(params.page))
+    if (params.limit) q.set('limit', String(params.limit))
+    const qs = q.toString()
+    return api('GET', `/admin/voters${qs ? `?${qs}` : ''}`)
+  },
+  lookupEpic: (epicNumber) => api('GET', `/admin/voters/epic/${encodeURIComponent(epicNumber)}`),
+  logWork: (voterId, data) => api('POST', `/admin/voters/${voterId}/work`, data),
+}

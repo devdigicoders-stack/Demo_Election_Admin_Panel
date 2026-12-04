@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { UserCheck, Plus, X, MapPin, Phone, Shield, ArrowRight } from 'lucide-react'
-import { AdminUsersAPI, AreasAPI } from '../../api/adminApis'
+import { AdminUsersAPI, AreasAPI, ComplaintsAPI, WorksAPI } from '../../api/adminApis'
 import { Skeleton, ApiError, useToast } from '../../hooks/useFetch.jsx'
 import { confirmDialog } from '../../utils/sweetAlert'
 
@@ -18,6 +18,7 @@ const EMPTY = {
   email: '',
   password: '',
   phone: '',
+  department: '',
   role: 'admin',
   assignedAreaId: '',
   isActive: true,
@@ -54,6 +55,9 @@ export default function AdminUsersPage() {
 
   const [staff, setStaff] = useState([])
   const [areas, setAreas] = useState([])
+  const [departments, setDepartments] = useState([])
+  const [deptSearch, setDeptSearch] = useState('')
+  const [deptDropdownOpen, setDeptDropdownOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [showForm, setShowForm] = useState(false)
@@ -79,6 +83,38 @@ export default function AdminUsersPage() {
       if (areasRes?.data?.tree) {
         setAreas(flattenAreas(areasRes.data.tree))
       }
+
+      // Fetch dynamic categories from Complaints & Work Development
+      try {
+        const [compCatsRes, worksRes] = await Promise.all([
+          ComplaintsAPI.getCategories().catch(() => null),
+          WorksAPI.getAll({ limit: 200 }).catch(() => null),
+        ])
+        const catSet = new Set()
+        const compCats = compCatsRes?.data?.categories ?? compCatsRes?.categories ?? compCatsRes?.data ?? compCatsRes ?? []
+        if (Array.isArray(compCats)) {
+          compCats.forEach(c => {
+            const name = typeof c === 'string' ? c : c?.name || c?.title
+            if (name && name.trim()) catSet.add(name.trim())
+          })
+        }
+        const rawWorks = worksRes?.data ?? worksRes
+        const worksList = Array.isArray(rawWorks?.data)
+          ? rawWorks.data
+          : Array.isArray(rawWorks?.works)
+          ? rawWorks.works
+          : Array.isArray(rawWorks?.items)
+          ? rawWorks.items
+          : Array.isArray(rawWorks)
+          ? rawWorks
+          : []
+        if (Array.isArray(worksList)) {
+          worksList.forEach(w => {
+            if (w?.category && String(w.category).trim()) catSet.add(String(w.category).trim())
+          })
+        }
+        setDepartments(Array.from(catSet).sort())
+      } catch {}
     } catch (e) {
       setError(e.message || 'Failed to load staff list')
     } finally {
@@ -117,6 +153,7 @@ export default function AdminUsersPage() {
         role: form.role,
         isActive: form.isActive,
         phone: form.phone ? form.phone.trim() : undefined,
+        department: form.department ? form.department.trim() : undefined,
         assignedAreaId: form.assignedAreaId || undefined,
       }
 
@@ -169,6 +206,7 @@ export default function AdminUsersPage() {
         email: s.email || '',
         password: '',
         phone: s.phone || '',
+        department: s.department || '',
         role: s.role === 'coordinator' ? 'area_coordinator' : (s.role || 'admin'),
         assignedAreaId: s.assignedAreaId?._id || s.assignedAreaId || '',
         isActive: s.isActive !== false,
@@ -279,6 +317,63 @@ export default function AdminUsersPage() {
                   className="w-full border border-gray-200 rounded-2xl px-4 h-11 text-sm outline-none focus:border-[var(--primary)]"
                   placeholder="10 digit mobile number"
                 />
+              </div>
+              <div className="relative">
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Department (Work / Complaint Category)</label>
+                <input
+                  type="text"
+                  value={deptDropdownOpen ? deptSearch : (form.department || '')}
+                  onFocus={() => {
+                    setDeptSearch(form.department || '')
+                    setDeptDropdownOpen(true)
+                  }}
+                  onChange={e => {
+                    setDeptSearch(e.target.value)
+                    setForm({ ...form, department: e.target.value })
+                    setDeptDropdownOpen(true)
+                  }}
+                  onBlur={() => setTimeout(() => setDeptDropdownOpen(false), 180)}
+                  placeholder="Search or select department..."
+                  className="w-full border border-gray-200 rounded-2xl px-4 h-11 text-sm bg-white outline-none focus:border-[var(--primary)]"
+                />
+                {deptDropdownOpen && (
+                  <div className="absolute z-30 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-100">
+                    <button
+                      type="button"
+                      onMouseDown={() => {
+                        setForm({ ...form, department: '' })
+                        setDeptSearch('')
+                        setDeptDropdownOpen(false)
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-50 cursor-pointer"
+                    >
+                      All / General (No specific department)
+                    </button>
+                    {departments
+                      .filter(d => !deptSearch.trim() || d.toLowerCase().includes(deptSearch.trim().toLowerCase()))
+                      .map(d => (
+                        <button
+                          key={d}
+                          type="button"
+                          onMouseDown={() => {
+                            setForm({ ...form, department: d })
+                            setDeptSearch(d)
+                            setDeptDropdownOpen(false)
+                          }}
+                          className={`w-full text-left px-3.5 py-2 text-sm hover:bg-indigo-50 cursor-pointer ${
+                            form.department === d ? 'bg-indigo-50 font-bold text-indigo-700' : 'text-gray-800'
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    {departments.filter(d => !deptSearch.trim() || d.toLowerCase().includes(deptSearch.trim().toLowerCase())).length === 0 && (
+                      <div className="px-3.5 py-2 text-xs text-gray-400">
+                        No matching category found
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>

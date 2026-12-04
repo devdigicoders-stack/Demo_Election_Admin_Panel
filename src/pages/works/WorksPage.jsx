@@ -67,6 +67,7 @@ export default function WorksPage() {
   const [error, setError] = useState(null)
   const [filter, setFilter] = useState('all')
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
   const [total, setTotal] = useState(0)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(EMPTY)
@@ -87,7 +88,6 @@ export default function WorksPage() {
   const [editingCategoryName, setEditingCategoryName] = useState('')
   const [areaTreeData, setAreaTreeData] = useState({ levels: [], tree: [] })
   const [selectedAreas, setSelectedAreas] = useState({})
-  const limit = 20
 
   // Flatten area tree to simple list for dropdown
   const flattenAreas = (nodes, result = []) => {
@@ -106,6 +106,12 @@ export default function WorksPage() {
     try {
       const params = { page, limit }
       if (filter !== 'all') params.status = filter
+      try {
+        const u = JSON.parse(localStorage.getItem('admin_user') || '{}')
+        if (u?.department && !['owner', 'leader', 'super_admin'].includes(u.role)) {
+          params.category = u.department
+        }
+      } catch {}
       const [res, st, arRes] = await Promise.all([
         WorksAPI.getAll(params),
         WorksAPI.getStats().catch(() => null),
@@ -161,7 +167,7 @@ export default function WorksPage() {
       setAreas(flat)
     } catch (e) { setError(e.message) }
     finally { setLoading(false) }
-  }, [page, filter])
+  }, [page, filter, limit])
 
   useEffect(() => { load() }, [load])
 
@@ -954,11 +960,30 @@ export default function WorksPage() {
               <p className="text-xs text-gray-400 mt-1">Naya work add karne ke liye "+ Add Work" button par click karein</p>
             </div>
           )}
-          {total > limit && (
-            <div className="flex items-center justify-between pt-2">
-              <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="text-xs font-bold disabled:opacity-30 cursor-pointer px-3 py-1.5 bg-white border border-gray-200 rounded-xl" style={{ color: 'var(--primary)' }}>← Prev</button>
-              <span className="text-xs text-gray-400 font-medium">Page {page} of {Math.ceil(total / limit)}</span>
-              <button disabled={page >= Math.ceil(total / limit)} onClick={() => setPage(p => p + 1)} className="text-xs font-bold disabled:opacity-30 cursor-pointer px-3 py-1.5 bg-white border border-gray-200 rounded-xl" style={{ color: 'var(--primary)' }}>Next →</button>
+          {total > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <div className="flex items-center gap-2 text-xs text-gray-500 font-medium">
+                <span>
+                  Showing {(page - 1) * limit + 1}–{Math.min(page * limit, total)} of {total}
+                </span>
+                <select
+                  value={limit}
+                  onChange={e => {
+                    setLimit(Number(e.target.value))
+                    setPage(1)
+                  }}
+                  className="px-2 py-1 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700"
+                >
+                  {[10, 20, 50, 100].map(sz => (
+                    <option key={sz} value={sz}>{sz} / page</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center gap-2">
+                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="text-xs font-bold disabled:opacity-30 cursor-pointer px-3 py-1.5 bg-white border border-gray-200 rounded-xl" style={{ color: 'var(--primary)' }}>← Prev</button>
+                <span className="text-xs text-gray-500 font-medium">Page {page} of {Math.max(1, Math.ceil(total / limit))}</span>
+                <button disabled={page >= Math.ceil(total / limit)} onClick={() => setPage(p => p + 1)} className="text-xs font-bold disabled:opacity-30 cursor-pointer px-3 py-1.5 bg-white border border-gray-200 rounded-xl" style={{ color: 'var(--primary)' }}>Next →</button>
+              </div>
             </div>
           )}
         </>
