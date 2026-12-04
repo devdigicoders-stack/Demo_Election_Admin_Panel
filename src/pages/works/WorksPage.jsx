@@ -62,6 +62,7 @@ export default function WorksPage() {
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [stats, setStats] = useState(null)
+  const [searchQuery, setSearchQuery] = useState('')
   const [areas, setAreas] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -487,13 +488,22 @@ export default function WorksPage() {
         </div>
       )}
 
-      {/* Filter */}
-      <div className="flex gap-2 no-scrollbar overflow-x-auto pb-1">
-        {['all', 'upcoming', 'in_progress', 'completed'].map(f => (
-          <button key={f} onClick={() => { setFilter(f); setPage(1) }}
-            className={`shrink-0 text-xs font-bold px-3 py-1.5 rounded-full border transition-all capitalize cursor-pointer ${filter === f ? 'text-white border-transparent' : 'bg-white text-gray-500 border-gray-200'}`}
-            style={filter === f ? { background: 'var(--primary)', borderColor: 'var(--primary)' } : {}}>{f.replace('_', ' ')}</button>
-        ))}
+      {/* Filter & Search */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+        <div className="flex gap-2 no-scrollbar overflow-x-auto">
+          {['all', 'upcoming', 'in_progress', 'completed'].map(f => (
+            <button key={f} onClick={() => { setFilter(f); setPage(1) }}
+              className={`shrink-0 text-xs font-bold px-3 py-1.5 rounded-full border transition-all capitalize cursor-pointer ${filter === f ? 'text-white border-transparent' : 'bg-white text-gray-500 border-gray-200'}`}
+              style={filter === f ? { background: 'var(--primary)', borderColor: 'var(--primary)' } : {}}>{f.replace('_', ' ')}</button>
+          ))}
+        </div>
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          placeholder="Search category or work..."
+          className="text-xs px-3 py-1.5 rounded-full border border-gray-200 bg-white text-gray-700 outline-none focus:border-gray-400 min-w-[180px]"
+        />
       </div>
 
       {/* Complete Form Modal with ALL Backend Fields */}
@@ -882,7 +892,11 @@ export default function WorksPage() {
       {loading ? <Skeleton rows={5} /> : error ? <ApiError message={error} onRetry={load} /> : (
         <>
           <div className="space-y-3">
-            {items.map(w => {
+            {items.filter(w => {
+              const q = searchQuery.trim().toLowerCase()
+              if (!q) return true
+              return (w.category || '').toLowerCase().includes(q) || (w.title || '').toLowerCase().includes(q)
+            }).map(w => {
               const sc = statusConfig[w.status?.toLowerCase()] || statusConfig.upcoming
               const StatusIcon = sc.Icon
               const areaName = w.areaId?.name || w.area?.name || 'All Area'
@@ -920,7 +934,10 @@ export default function WorksPage() {
                       <MapPin className="w-3 h-3 shrink-0 text-gray-400" />
                       <span>{areaName} {w.location ? `(${w.location})` : ''}</span>
                     </p>
-                    <div className="flex items-center gap-2 mt-1">
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
+                        {w.category || 'General'}
+                      </span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${sc.bg} ${sc.text}`}>
                         <StatusIcon className="w-3 h-3" /> {sc.label}
                       </span>
