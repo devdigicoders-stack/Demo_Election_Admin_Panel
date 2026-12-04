@@ -19,6 +19,7 @@ const EMPTY = {
   password: '',
   phone: '',
   department: '',
+  departments: [],
   role: 'admin',
   assignedAreaId: '',
   isActive: true,
@@ -153,7 +154,8 @@ export default function AdminUsersPage() {
         role: form.role,
         isActive: form.isActive,
         phone: form.phone ? form.phone.trim() : undefined,
-        department: form.department ? form.department.trim() : undefined,
+        departments: Array.isArray(form.departments) ? form.departments : [],
+        department: Array.isArray(form.departments) && form.departments.length > 0 ? form.departments[0] : '',
         assignedAreaId: form.assignedAreaId || undefined,
       }
 
@@ -161,13 +163,34 @@ export default function AdminUsersPage() {
         payload.password = form.password.trim()
       }
 
-      if (editId) {
-        await AdminUsersAPI.update(editId, payload)
-        show('Staff member updated successfully!')
-      } else {
-        payload.email = form.email.trim().toLowerCase()
-        await AdminUsersAPI.create(payload)
-        show('Staff member created successfully!')
+      const saveWithPayload = async (reqPayload) => {
+        if (editId) {
+          await AdminUsersAPI.update(editId, reqPayload)
+        } else {
+          await AdminUsersAPI.create({ ...reqPayload, email: form.email.trim().toLowerCase() })
+        }
+      }
+
+      try {
+        await saveWithPayload(payload)
+        show(editId ? 'Staff member updated successfully!' : 'Staff member created successfully!')
+      } catch (err) {
+        const msg = err?.message || ''
+        if (msg.toLowerCase().includes('already assigned')) {
+          const ok = await confirmDialog({
+            title: 'Category Already Assigned',
+            text: `${msg}. Do you want to REASSIGN these categories to ${form.name.trim()} and transfer all their complaints?`,
+            confirmText: 'Yes, Reassign & Transfer',
+          })
+          if (!ok) {
+            setSaving(false)
+            return
+          }
+          await saveWithPayload({ ...payload, reassign: true })
+          show('Categories reassigned & complaints transferred!')
+        } else {
+          throw err
+        }
       }
 
       setShowForm(false)
@@ -201,12 +224,16 @@ export default function AdminUsersPage() {
     try {
       const res = await AdminUsersAPI.getOne(id)
       const s = res?.data ?? res
+      const existingDepts = Array.isArray(s.departments) && s.departments.length
+        ? s.departments
+        : (s.department ? [s.department] : [])
       setForm({
         name: s.name || '',
         email: s.email || '',
         password: '',
         phone: s.phone || '',
-        department: s.department || '',
+        department: existingDepts[0] || '',
+        departments: existingDepts,
         role: s.role === 'coordinator' ? 'area_coordinator' : (s.role || 'admin'),
         assignedAreaId: s.assignedAreaId?._id || s.assignedAreaId || '',
         isActive: s.isActive !== false,
@@ -319,54 +346,88 @@ export default function AdminUsersPage() {
                 />
               </div>
               <div className="relative">
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Department (Work / Complaint Category)</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                  Departments / Categories (Multi-select)
+                </label>
+
+                {Array.isArray(form.departments) && form.departments.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {form.departments.map(dep => (
+                      <span
+                        key={dep}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold"
+                      >
+                        {dep}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm(prev => ({
+                              ...prev,
+                              departments: (prev.departments || []).filter(x => x !== dep),
+                            }))
+                          }
+                          className="hover:text-red-600 cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 <input
                   type="text"
-                  value={deptDropdownOpen ? deptSearch : (form.department || '')}
-                  onFocus={() => {
-                    setDeptSearch(form.department || '')
-                    setDeptDropdownOpen(true)
-                  }}
+                  value={deptSearch}
+                  onFocus={() => setDeptDropdownOpen(true)}
                   onChange={e => {
                     setDeptSearch(e.target.value)
-                    setForm({ ...form, department: e.target.value })
                     setDeptDropdownOpen(true)
                   }}
                   onBlur={() => setTimeout(() => setDeptDropdownOpen(false), 180)}
-                  placeholder="Search or select department..."
+                  placeholder="Search & click categories to assign..."
                   className="w-full border border-gray-200 rounded-2xl px-4 h-11 text-sm bg-white outline-none focus:border-[var(--primary)]"
                 />
                 {deptDropdownOpen && (
-                  <div className="absolute z-30 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-100">
-                    <button
-                      type="button"
-                      onMouseDown={() => {
-                        setForm({ ...form, department: '' })
-                        setDeptSearch('')
-                        setDeptDropdownOpen(false)
-                      }}
-                      className="w-full text-left px-3.5 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-50 cursor-pointer"
-                    >
-                      All / General (No specific department)
-                    </button>
+                  <div className="absolute z-30 left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-100">
                     {departments
                       .filter(d => !deptSearch.trim() || d.toLowerCase().includes(deptSearch.trim().toLowerCase()))
-                      .map(d => (
-                        <button
-                          key={d}
-                          type="button"
-                          onMouseDown={() => {
-                            setForm({ ...form, department: d })
-                            setDeptSearch(d)
-                            setDeptDropdownOpen(false)
-                          }}
-                          className={`w-full text-left px-3.5 py-2 text-sm hover:bg-indigo-50 cursor-pointer ${
-                            form.department === d ? 'bg-indigo-50 font-bold text-indigo-700' : 'text-gray-800'
-                          }`}
-                        >
-                          {d}
-                        </button>
-                      ))}
+                      .map(d => {
+                        const isSelected = (form.departments || []).includes(d)
+                        const owner = staff.find(st => {
+                          if (editId && (st._id === editId || st.id === editId)) return false
+                          const stDepts = Array.isArray(st.departments) && st.departments.length
+                            ? st.departments
+                            : (st.department ? [st.department] : [])
+                          return stDepts.includes(d)
+                        })
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onMouseDown={() => {
+                              setForm(prev => {
+                                const cur = prev.departments || []
+                                const next = cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d]
+                                return { ...prev, departments: next, department: next[0] || '' }
+                              })
+                            }}
+                            className={`w-full text-left px-3.5 py-2 text-sm flex items-center justify-between gap-2 hover:bg-indigo-50 cursor-pointer ${
+                              isSelected ? 'bg-indigo-50 font-bold text-indigo-700' : 'text-gray-800'
+                            }`}
+                          >
+                            <span>{d}</span>
+                            <span className="text-[11px] font-semibold">
+                              {isSelected ? (
+                                <span className="text-indigo-600">✓ Selected</span>
+                              ) : owner ? (
+                                <span className="text-amber-600">Assigned: {owner.name}</span>
+                              ) : (
+                                <span className="text-emerald-600">Available</span>
+                              )}
+                            </span>
+                          </button>
+                        )
+                      })}
                     {departments.filter(d => !deptSearch.trim() || d.toLowerCase().includes(deptSearch.trim().toLowerCase())).length === 0 && (
                       <div className="px-3.5 py-2 text-xs text-gray-400">
                         No matching category found
