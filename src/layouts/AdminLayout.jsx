@@ -30,6 +30,9 @@ import {
   Settings,
   LogOut,
   UserCheck,
+  UserPlus,
+  LayoutGrid,
+  Lock,
   Languages
 } from 'lucide-react'
 import { useBranding, resolveBrandingUrl } from '../context/BrandingContext'
@@ -41,6 +44,7 @@ const ROLE_PERMITTED_PATHS = {
   leader: ['*'],
   admin: ['*'],
   super_admin: ['*'],
+  tenant_admin: ['*'],
 
   content_manager: [
     '/dashboard',
@@ -154,6 +158,7 @@ const masterMenuSections = [
       { path: '/users', icon: <Users className="w-5 h-5" />, label: 'Citizens / Users' },
       { path: '/voters', icon: <UserCheck className="w-5 h-5" />, label: 'Voter List (EPIC)' },
       { path: '/membership', icon: <CreditCard className="w-5 h-5" />, label: 'Membership', featureKey: 'membership' },
+      { path: '/volunteers', icon: <UserPlus className="w-5 h-5" />, label: 'Volunteers', featureKey: 'volunteers' },
     ]
   },
   {
@@ -274,15 +279,30 @@ export default function AdminLayout() {
     }
   }, [fetchNotifCount])
 
+  const isFullAdminRole = ['owner', 'leader', 'admin', 'super_admin', 'tenant_admin'].includes(userRole)
+
+  // Allow Dashboard or header shortcuts to trigger the All Modules menu drawer
+  useEffect(() => {
+    const onOpenMenu = () => setMenuOpen(true)
+    window.addEventListener('open-admin-menu', onOpenMenu)
+    return () => window.removeEventListener('open-admin-menu', onOpenMenu)
+  }, [])
+
   // Filter drawer menu items by logged-in user's role AND tenant plan features
+  // Note: For primary admins/leaders, show plan-disabled modules clearly with a lock badge instead of silently hiding them
   const filteredMenuSections = masterMenuSections
     .map(sec => ({
       ...sec,
-      items: sec.items.filter(item => {
-        const roleAllowed = isPathAllowed(item.path, userRole)
-        const featureAllowed = item.featureKey && isFeatureEnabled ? isFeatureEnabled(item.featureKey) : true
-        return roleAllowed && featureAllowed
-      }),
+      items: sec.items
+        .filter(item => {
+          const roleAllowed = isPathAllowed(item.path, userRole)
+          const featureAllowed = item.featureKey && isFeatureEnabled ? isFeatureEnabled(item.featureKey) : true
+          return roleAllowed && (featureAllowed || isFullAdminRole)
+        })
+        .map(item => ({
+          ...item,
+          featureAllowed: item.featureKey && isFeatureEnabled ? isFeatureEnabled(item.featureKey) : true,
+        })),
     }))
     .filter(sec => sec.items.length > 0)
 
@@ -357,6 +377,22 @@ export default function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* All Modules Menu Shortcut */}
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              title="All Modules / Menu"
+              className="h-9 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-bold transition-all border shadow-xs hover:opacity-90 active:scale-95 cursor-pointer"
+              style={{
+                background: 'var(--primary-light)',
+                borderColor: 'var(--primary-light)',
+                color: 'var(--primary)',
+              }}
+            >
+              <LayoutGrid className="w-4 h-4 shrink-0" style={{ color: 'var(--primary)' }} />
+              <span className="hidden sm:inline text-[11px] font-black">Modules</span>
+            </button>
+
             {/* Language Switcher Button (English ⇄ Hindi) */}
             <button
               onClick={toggleLanguage}
@@ -546,6 +582,27 @@ export default function AdminLayout() {
                   <div className="grid grid-cols-3 gap-2">
                     {sec.items.map(item => {
                       const isActive = location.pathname === item.path
+                      if (!item.featureAllowed) {
+                        return (
+                          <button
+                            key={item.path + item.label}
+                            type="button"
+                            onClick={() =>
+                              toast.warning(
+                                `${item.label} module aapke current Plan me off hai. Super Admin -> Clients -> Feature Modules ya Plans se enable karein.`
+                              )
+                            }
+                            className="relative flex flex-col items-center gap-1.5 p-3 rounded-2xl text-center transition-all bg-gray-50/80 text-gray-400 border border-dashed border-gray-200 cursor-pointer hover:border-amber-300"
+                          >
+                            <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[8px] font-extrabold">
+                              <Lock className="w-2.5 h-2.5" />
+                              Off
+                            </span>
+                            <span className="flex items-center justify-center opacity-70">{item.icon}</span>
+                            <span className="text-[9px] font-bold leading-tight">{item.label}</span>
+                          </button>
+                        )
+                      }
                       return (
                         <NavLink
                           key={item.path + item.label}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AuthAPI } from '../../api/adminApis'
+import { AuthAPI, getTenantSlug } from '../../api/adminApis'
 import { useBranding, resolveBrandingUrl } from '../../context/BrandingContext'
 
 function PartySymbolIcon() {
@@ -26,7 +26,7 @@ function PartySymbolIcon() {
 
 export default function LoginPage() {
   const navigate = useNavigate()
-  const { branding } = useBranding()
+  const { branding, reload: reloadBranding } = useBranding()
 
   const [form, setForm] = useState(() => ({
     email: localStorage.getItem('remember_admin_email') || '',
@@ -49,14 +49,18 @@ export default function LoginPage() {
     try {
       const res = await AuthAPI.adminLogin(form.email, form.password)
       const token = res?.data?.token || res?.token || res?.access_token
-      const user = res?.data?.admin || res?.admin || res?.user || { email: form.email, name: 'Admin', role: 'admin' }
+      const rawUser = res?.data?.admin || res?.admin || res?.user || { email: form.email, name: 'Admin', role: 'admin' }
+      const tenantInfo = res?.data?.tenant || res?.tenant
+      const resolvedSlug = (tenantInfo?.slug || getTenantSlug() || '').trim().toLowerCase()
+      const user = { ...rawUser, tenantSlug: resolvedSlug }
 
       localStorage.setItem('admin_token', token)
       localStorage.setItem('admin_user', JSON.stringify(user))
 
-      const tenantInfo = res?.data?.tenant || res?.tenant
+      if (resolvedSlug) {
+        localStorage.setItem('tenant_slug', resolvedSlug)
+      }
       if (tenantInfo?.slug) {
-        localStorage.setItem('tenant_slug', tenantInfo.slug)
         localStorage.setItem('app_tenant', JSON.stringify(tenantInfo))
         if (tenantInfo.branding) {
           localStorage.setItem('app_branding', JSON.stringify(tenantInfo.branding))
@@ -69,6 +73,9 @@ export default function LoginPage() {
         localStorage.removeItem('remember_admin_email')
       }
 
+      if (reloadBranding) {
+        await reloadBranding()
+      }
       navigate('/dashboard')
     } catch (err) {
       setError(err.message || 'Login failed. Check credentials.')

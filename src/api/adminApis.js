@@ -16,7 +16,7 @@ const getToken = () => localStorage.getItem('admin_token')
 // 4. Saved Logged-in Admin User
 // 5. Subdomain (if configured)
 export const getTenantSlug = () => {
-  const envSlug = (import.meta.env.VITE_TENANT_SLUG || '').trim().toLowerCase()
+  const envSlug = (import.meta.env.VITE_TENANT_SLUG || import.meta.env.VITE_DEFAULT_TENANT_SLUG || '').trim().toLowerCase()
 
   if (typeof window !== 'undefined') {
     // 1️⃣ URL param (?tenant=slug) allows testing any tenant dynamically
@@ -88,6 +88,13 @@ async function api(method, path, body = null) {
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/auth/')) {
+      localStorage.removeItem('admin_token')
+      localStorage.removeItem('admin_user')
+      if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+        window.location.href = '/login'
+      }
+    }
     const errMsg = Array.isArray(data.errors) && data.errors.length
       ? data.errors.join(', ')
       : Array.isArray(data.message)

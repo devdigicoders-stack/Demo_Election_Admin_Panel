@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Tag, Users, Download, ChevronRight, ChevronLeft } from 'lucide-react'
-import { CitizensAPI, UsersAPI } from '../../api/adminApis'
+import { CitizensAPI, UsersAPI, BASE_URL, getTenantSlug } from '../../api/adminApis'
 import { Skeleton, ApiError, useToast } from '../../hooks/useFetch.jsx'
 
 const catColor = {
@@ -80,12 +80,12 @@ export default function UsersPage() {
     setExporting(true)
     try {
       const token = localStorage.getItem('admin_token')
-      const tenantSlug = import.meta.env.VITE_TENANT_SLUG || ''
+      const tenantSlug = getTenantSlug()
       const params = new URLSearchParams()
       if (search) params.append('search', search)
       if (filter !== 'All') params.append('category', filter.toLowerCase())
 
-      const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001'
+      const baseUrl = BASE_URL
       const res = await fetch(`${baseUrl}/citizens/export?${params.toString()}`, {
         headers: {
           'Authorization': `Bearer ${token}`,

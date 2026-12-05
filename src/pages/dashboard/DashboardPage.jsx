@@ -192,7 +192,17 @@ export default function DashboardPage() {
 
       {/* Quick Actions */}
       <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-        <h3 className="text-sm font-bold text-gray-800 mb-3">Quick Actions</h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-bold text-gray-800">Quick Actions</h3>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('open-admin-menu'))}
+            className="text-[11px] font-bold flex items-center gap-0.5 cursor-pointer"
+            style={{ color: 'var(--primary)' }}
+          >
+            All Modules <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
         <div className="grid grid-cols-5 gap-2">
           {[
             { icon: <AlertTriangle className="w-5 h-5 text-red-500" />, label: 'Complaint', path: '/complaints', color: 'bg-red-50' },

@@ -105,13 +105,28 @@ function applyTheme(branding, tenant) {
   document.title = `${tenantName} — Admin Panel`
 }
 
+export function syncTenantStorage() {
+  if (typeof window === 'undefined') return ''
+  const currentSlug = getTenantSlug()
+  if (!currentSlug) return ''
+  const prev = localStorage.getItem('tenant_slug')
+  if (prev && prev !== currentSlug) {
+    localStorage.removeItem('app_branding')
+    localStorage.removeItem('app_tenant')
+    localStorage.removeItem('admin_token')
+    localStorage.removeItem('admin_user')
+  }
+  localStorage.setItem('tenant_slug', currentSlug)
+  return currentSlug
+}
+
 export function BrandingProvider({ children }) {
   // Read cached branding immediately to prevent color flash
   const [branding, setBranding] = useState(() => {
     try {
+      const currentSlug = syncTenantStorage() || getTenantSlug()
       const cached = localStorage.getItem('app_branding')
       const cachedTenant = localStorage.getItem('app_tenant')
-      const currentSlug = getTenantSlug()
       if (cached) {
         const parsed = normalizeBranding(JSON.parse(cached))
         const parsedTenant = cachedTenant ? JSON.parse(cachedTenant) : null
@@ -141,16 +156,7 @@ export function BrandingProvider({ children }) {
   const [loading,  setLoading]  = useState(true)
 
   useEffect(() => {
-    // Check if ?tenant=slug is in the URL or if tenant_slug in storage doesn't match active slug
-    if (typeof window !== 'undefined') {
-      const currentSlug = getTenantSlug()
-      const prev = localStorage.getItem('tenant_slug')
-      if (prev !== currentSlug) {
-        localStorage.setItem('tenant_slug', currentSlug)
-        localStorage.removeItem('app_branding')
-        localStorage.removeItem('app_tenant')
-      }
-    }
+    syncTenantStorage()
     loadConfig()
   }, [])
 
